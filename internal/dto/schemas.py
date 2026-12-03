@@ -11,9 +11,9 @@ from datetime import datetime
 from typing import List, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
-from internal.domain.models import Category, Ticket
+from internal.domain.models import Category, Ticket, User
 
 
 class CategoryRequest(BaseModel):
@@ -123,3 +123,50 @@ class ErrorBody(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorBody
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=2, max_length=100, description="Имя пользователя")
+    email: EmailStr = Field(..., max_length=255, description="Email")
+    password: str = Field(..., min_length=8, max_length=128, description="Пароль (минимум 8 символов)")
+
+    @model_validator(mode="after")
+    def validate_name_not_blank(self) -> RegisterRequest:
+        if not self.name.strip():
+            raise ValueError("name must not be blank")
+        return self
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(..., max_length=255)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserResponse(BaseModel):
+    id: str
+    name: str
+    email: str
+    role: str
+    is_active: bool
+    created_at: datetime
+
+    @classmethod
+    def from_domain(cls, user: User) -> UserResponse:
+        return cls(
+            id=user.id,
+            name=user.name,
+            email=user.email,
+            role=user.role,
+            is_active=user.is_active,
+            created_at=user.created_at,
+        )
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "Bearer"
+    expires_in: int

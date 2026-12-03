@@ -3,6 +3,7 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 from internal.config.config import load_config
+from internal.controller.auth_controller import create_auth_router
 from internal.controller.category_controller import create_category_router
 from internal.controller.exception_handlers import register_exception_handlers
 from internal.controller.health_controller import create_health_router
@@ -49,11 +50,13 @@ def create_app() -> FastAPI:
         version=cfg.app_version,
         lifespan=lifespan,
     )
+    app.state.config = cfg
 
     app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
 
     app.include_router(create_health_router(health_svc))
+    app.include_router(create_auth_router())
     app.include_router(create_category_router())
     app.include_router(create_ticket_router())
 

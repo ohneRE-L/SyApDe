@@ -14,6 +14,14 @@ class InvalidInputError(DomainError):
     """Входные данные нарушают бизнес-правило (400 Bad Request)."""
 
 
+class UnauthorizedError(DomainError):
+    """Ошибка аутентификации (401 Unauthorized)."""
+
+
+class ForbiddenError(DomainError):
+    """Недостаточно прав доступа (403 Forbidden)."""
+
+
 class NotFoundError(DomainError):
     """Запрошенная сущность не найдена в хранилище (404 Not Found)."""
 

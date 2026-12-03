@@ -8,8 +8,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from fastapi.responses import JSONResponse
 
+from internal.controller.auth_deps import require_admin
 from internal.dto.schemas import CategoryRequest, CategoryResponse
 from internal.repository.postgres.category_pg_repository import PgCategoryRepository
+from internal.service.auth_service import TokenClaims
 from internal.service.category_service import CategoryService
 
 
@@ -24,6 +26,7 @@ def create_category_router() -> APIRouter:
     @router.post("", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
     async def create_category(
         body: CategoryRequest,
+        _admin: TokenClaims = Depends(require_admin),
         svc: CategoryService = Depends(get_category_service),
     ):
         created = await svc.create(title=body.title, description=body.description)
@@ -55,6 +58,7 @@ def create_category_router() -> APIRouter:
     async def update_category(
         category_id: UUID,
         body: CategoryRequest,
+        _admin: TokenClaims = Depends(require_admin),
         svc: CategoryService = Depends(get_category_service),
     ) -> CategoryResponse:
         updated = await svc.update(
@@ -68,6 +72,7 @@ def create_category_router() -> APIRouter:
     @router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
     async def delete_category(
         category_id: UUID,
+        _admin: TokenClaims = Depends(require_admin),
         svc: CategoryService = Depends(get_category_service),
     ) -> Response:
         await svc.delete(str(category_id))

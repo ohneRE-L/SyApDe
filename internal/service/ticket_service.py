@@ -7,9 +7,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Callable, List
+from typing import Callable, List, Optional
 
-from internal.domain.errors import ConflictError, InvalidInputError, NotFoundError
+from internal.domain.errors import ConflictError, ForbiddenError, InvalidInputError, NotFoundError
 from internal.domain.models import Ticket
 from internal.repository.category_repository import CategoryRepository
 from internal.repository.sla_policy_repository import SlaPolicyRepository
@@ -92,19 +92,40 @@ class TicketService:
             resolution_due_at=resolution_due_at,
         )
 
-    async def get(self, ticket_id: str) -> Ticket:
+    async def get(
+        self,
+        ticket_id: str,
+        actor_id: Optional[str] = None,
+        actor_role: str = "ADMIN",
+    ) -> Ticket:
         ticket = await self._tickets.find_by_id(ticket_id)
         if ticket is None:
             raise NotFoundError("Ticket", ticket_id)
+        if actor_role not in ("ADMIN", "SUPPORT_AGENT") and actor_id != ticket.requester_id:
+            raise ForbiddenError("you do not have access to this ticket")
         return ticket
 
-    async def list(self, limit: int = 20, offset: int = 0) -> List[Ticket]:
+    async def list(
+        self,
+        limit: int = 20,
+        offset: int = 0,
+        actor_id: Optional[str] = None,
+        actor_role: str = "ADMIN",
+    ) -> List[Ticket]:
         safe_limit = max(1, min(limit, 100))
         safe_offset = max(0, offset)
+        if actor_role not in ("ADMIN", "SUPPORT_AGENT") and actor_id is not None:
+            items = await self._tickets.find_by_requester(actor_id)
+            return items[safe_offset : safe_offset + safe_limit]
         return await self._tickets.find_all(limit=safe_limit, offset=safe_offset)
 
-    async def close(self, ticket_id: str) -> Ticket:
-        ticket = await self.get(ticket_id)
+    async def close(
+        self,
+        ticket_id: str,
+        actor_id: Optional[str] = None,
+        actor_role: str = "ADMIN",
+    ) -> Ticket:
+        ticket = await self.get(ticket_id, actor_id=actor_id, actor_role=actor_role)
         # Бизнес-правило 5 (переход состояния): нельзя повторно закрыть уже закрытый тикет
         if ticket.status == "CLOSED":
             raise ConflictError(f"Ticket {ticket_id} is already closed")

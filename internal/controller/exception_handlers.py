@@ -16,8 +16,10 @@ from internal.controller.middleware import get_request_id
 from internal.domain.errors import (
     ConflictError,
     DatabaseError,
+    ForbiddenError,
     InvalidInputError,
     NotFoundError,
+    UnauthorizedError,
 )
 from internal.dto.schemas import ErrorBody, ErrorDetail, ErrorResponse
 
@@ -72,6 +74,14 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(InvalidInputError)
     async def invalid_input_handler(request: Request, exc: InvalidInputError) -> JSONResponse:
         return _build_error_response(request, status.HTTP_400_BAD_REQUEST, "INVALID_INPUT", str(exc))
+
+    @app.exception_handler(UnauthorizedError)
+    async def unauthorized_handler(request: Request, exc: UnauthorizedError) -> JSONResponse:
+        return _build_error_response(request, status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", str(exc))
+
+    @app.exception_handler(ForbiddenError)
+    async def forbidden_handler(request: Request, exc: ForbiddenError) -> JSONResponse:
+        return _build_error_response(request, status.HTTP_403_FORBIDDEN, "FORBIDDEN", str(exc))
 
     @app.exception_handler(NotFoundError)
     async def not_found_handler(request: Request, exc: NotFoundError) -> JSONResponse:

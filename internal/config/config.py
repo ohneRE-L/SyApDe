@@ -22,6 +22,10 @@ class Config:
     db_name: str
     db_max_conns: int
 
+    # Параметры JWT (ЛР #9)
+    jwt_secret: str
+    jwt_ttl: int
+
     @property
     def dsn(self) -> str:
         """Формирует строку подключения DSN с безопасным экранированием спецсимволов."""
@@ -85,6 +89,14 @@ def load_config() -> Config:
     except ValueError:
         raise ValueError("[CONFIG] DB_MAX_CONNS must be a positive integer")
 
+    jwt_secret = get_env("JWT_SECRET", "dev-secret-change-in-production")
+    try:
+        jwt_ttl = int(get_env("JWT_TTL", "3600"))
+        if jwt_ttl < 60:
+            raise ValueError
+    except ValueError:
+        raise ValueError("[CONFIG] JWT_TTL must be an integer >= 60")
+
     return Config(
         app_name=app_name,
         app_env=app_env,
@@ -96,4 +108,6 @@ def load_config() -> Config:
         db_password=db_password,
         db_name=db_name,
         db_max_conns=db_max_conns,
+        jwt_secret=jwt_secret,
+        jwt_ttl=jwt_ttl,
     )

@@ -11,8 +11,10 @@ import uuid
 from fastapi.testclient import TestClient
 
 from cmd.app.main import create_app
+from internal.controller.auth_deps import require_admin
 from internal.controller.category_controller import get_category_service
 from internal.domain.errors import NotFoundError
+from internal.service.auth_service import TokenClaims
 from internal.service.category_service import CategoryService
 from tests.unit.test_category_service import FakeCategoryRepository
 
@@ -24,6 +26,7 @@ class BrokenCategoryService(CategoryService):
 
 def _make_client(broken: bool = False) -> TestClient:
     app = create_app()
+    app.dependency_overrides[require_admin] = lambda: TokenClaims(user_id="admin-1", role="ADMIN")
     if broken:
         app.dependency_overrides[get_category_service] = lambda: BrokenCategoryService(
             FakeCategoryRepository()
