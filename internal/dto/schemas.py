@@ -1,25 +1,33 @@
 """
 DTO (Data Transfer Objects) для запросов и ответов REST API.
 
-Отделены от доменных моделей: конфиденциальные поля (например, password_hash)
-никогда не попадают в DTO ответа.
+Включает декларативные правила валидации (Pydantic Field), запрет неизвестных полей
+(extra="forbid"), кросс-полевую проверку и единую схему ошибок API.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
+from typing import List, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from internal.domain.models import Category, Ticket
 
 
 class CategoryRequest(BaseModel):
-    title: str
-    description: Optional[str] = None
-    is_active: bool = True
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(..., min_length=1, max_length=100, description="Название категории")
+    description: Optional[str] = Field(default=None, max_length=2000, description="Описание")
+    is_active: bool = Field(default=True, description="Признак активности категории")
+
+    @model_validator(mode="after")
+    def validate_title_not_blank(self) -> CategoryRequest:
+        if not self.title.strip():
+            raise ValueError("title must not be blank")
+        return self
 
 
 class CategoryResponse(BaseModel):
@@ -41,11 +49,25 @@ class CategoryResponse(BaseModel):
 
 
 class CreateTicketRequest(BaseModel):
-    subject: str
-    description: str
-    priority: str = "MEDIUM"
-    category_id: UUID
-    requester_id: UUID
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str = Field(..., min_length=5, max_length=255, description="Тема обращения")
+    description: str = Field(..., min_length=10, max_length=5000, description="Подробное описание")
+    priority: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = Field(
+        default="MEDIUM",
+        description="Приоритет обращения",
+    )
+    category_id: UUID = Field(..., description="UUID категории")
+    requester_id: Optional[UUID] = Field(
+        default=None,
+        description="UUID заявителя (при аутентификации берётся из токена)",
+    )
+
+    @model_validator(mode="after")
+    def validate_subject_differs_from_description(self) -> CreateTicketRequest:
+        if self.subject.strip().lower() == self.description.strip().lower():
+            raise ValueError("description must provide more detail than subject")
+        return self
 
 
 class TicketResponse(BaseModel):
@@ -86,5 +108,18 @@ class TicketResponse(BaseModel):
         )
 
 
+class ErrorDetail(BaseModel):
+    field: str
+    issue: str
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    details: Optional[List[ErrorDetail]] = None
+    requestId: str
+    timestamp: str
+
+
 class ErrorResponse(BaseModel):
-    error: str
+    error: ErrorBody

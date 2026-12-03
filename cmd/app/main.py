@@ -6,6 +6,7 @@ from internal.config.config import load_config
 from internal.controller.category_controller import create_category_router
 from internal.controller.exception_handlers import register_exception_handlers
 from internal.controller.health_controller import create_health_router
+from internal.controller.middleware import RequestIdMiddleware
 from internal.controller.ticket_controller import create_ticket_router
 from internal.database.postgres import connect_db
 from internal.service.health_service import HealthService
@@ -23,12 +24,10 @@ def create_app() -> FastAPI:
     logger.info("[CONFIG] Environment variables loaded successfully")
     logger.info(f"[CONFIG] Connecting to database: {cfg.masked_dsn}")
 
-    # Создаем сервис с начальной привязкой к конфигурации
     health_svc = HealthService(cfg)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # Startup: подключение к PostgreSQL через пул соединений с retry-логикой
         db_pool = None
         try:
             db_pool = await connect_db(cfg)
@@ -40,7 +39,6 @@ def create_app() -> FastAPI:
 
         yield
 
-        # Shutdown: корректное закрытие пула соединений (Graceful Shutdown)
         if db_pool is not None:
             logger.info("[DATABASE] Closing PostgreSQL connection pool...")
             await db_pool.close()
@@ -52,10 +50,9 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Единая обработка доменных ошибок -> HTTP-статусы
+    app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
 
-    # Регистрация маршрутизаторов
     app.include_router(create_health_router(health_svc))
     app.include_router(create_category_router())
     app.include_router(create_ticket_router())
