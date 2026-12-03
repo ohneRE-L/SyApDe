@@ -217,3 +217,65 @@ docker compose up --build
 ```bash
 py -m pytest tests/unit/ -v
 ```
+
+
+---
+
+## ЛР 10 (Итоговая) — Наблюдаемость, E2E-тестирование и финальная сборка
+
+### Стек технологий
+- **Язык и фреймворк:** Python 3.11+ / FastAPI + Uvicorn
+- **СУБД и драйвер:** PostgreSQL 16 + `asyncpg` + `golang-migrate`
+- **Валидация и безопасность:** Pydantic v2 (`extra="forbid"`), `bcrypt`, `PyJWT` (HS256)
+- **Тестирование:** `pytest`, `pytest-asyncio`, `httpx` / `TestClient`
+- **Контейнеризация:** Docker + Docker Compose (`db`, `migrate`, `app` с `healthcheck`)
+
+### Переменные окружения (`.env`)
+
+| Переменная | Назначение | Пример / по умолчанию |
+|---|---|---|
+| `DB_HOST` | Хост PostgreSQL | `db` (в Docker) / `localhost` |
+| `DB_PORT` | Порт PostgreSQL | `5432` (в Docker) / `5433` |
+| `DB_USER` | Пользователь БД | `helpdesk_user` |
+| `DB_PASSWORD` | Пароль БД | `helpdesk_password` |
+| `DB_NAME` | Имя базы данных | `helpdesk_db` |
+| `DB_MAX_CONNS` | Максимум соединений в пуле | `10` |
+| `HTTP_PORT` | Порт HTTP-сервера | `8080` |
+| `JWT_SECRET` | Секретный ключ подписи JWT | `change-me-to-long-random-secret` |
+| `JWT_TTL` | Время жизни JWT (в секундах) | `3600` |
+
+### Запуск проекта с чистого листа (Docker Compose)
+```bash
+cp .env.example .env
+docker compose down -v
+docker compose up --build -d
+```
+После запуска:
+- Swagger UI: `http://localhost:8080/docs`
+- Healthcheck: `http://localhost:8080/api/v1/health` (проверяет `SELECT 1`, отдаёт `200 UP` или `503 DOWN`)
+- Предзаполненный администратор (из миграции `000003`): `admin@helpdesk.local` / `Admin1234!`
+
+### Запуск всех тестов
+```bash
+# Модульные и HTTP-тесты (не требуют БД и сети):
+py -m pytest tests/unit/ tests/http/ -v
+
+# Интеграционные и E2E тесты (при поднятом PostgreSQL):
+py -m pytest tests/integration/ tests/e2e/ -v
+```
+
+### Примеры `curl`-запросов
+```bash
+# 1. Регистрация пользователя
+curl -i -X POST http://localhost:8080/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Ivan","email":"ivan@example.com","password":"Password123"}'
+
+# 2. Вход и получение JWT
+TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ivan@example.com","password":"Password123"}' | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+
+# 3. Проверка healthcheck
+curl -i http://localhost:8080/api/v1/health
+```

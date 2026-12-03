@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Optional, Tuple
 import asyncpg
 from internal.config.config import Config
@@ -14,14 +15,15 @@ class HealthService:
 
     async def get_health_status(self) -> Tuple[dict, bool]:
         """
-        Проверяет доступность базы данных и возвращает словарь со статусом
-        и булев флаг доступности (True = 200 OK, False = 503 Service Unavailable).
+        Проверяет доступность базы данных (SELECT 1) и возвращает статус
+        (200 OK с UP или 503 Service Unavailable с DOWN).
         """
         db_is_up = await check_db_health(self._db_pool)
 
         payload = {
-            "status": "ok" if db_is_up else "unavailable",
-            "db": "up" if db_is_up else "down",
+            "status": "UP" if db_is_up else "DOWN",
+            "db": "UP" if db_is_up else "DOWN",
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "app_name": self._cfg.app_name,
             "version": self._cfg.app_version,
             "environment": self._cfg.app_env,

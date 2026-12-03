@@ -998,32 +998,66 @@ components:
     ErrorResponse:
       type: object
       required:
-        - code
-        - message
-        - timestamp
+        - error
       properties:
-        code:
-          type: string
-          example: "NOT_FOUND"
-        message:
-          type: string
-          example: "Запрашиваемый ресурс не найден"
-        timestamp:
-          type: string
-          format: date-time
-          example: "2026-09-17T10:20:00Z"
+        error:
+          type: object
+          required:
+            - code
+            - message
+            - requestId
+            - timestamp
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - MALFORMED_JSON
+                - INVALID_INPUT
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - CONFLICT
+                - INTERNAL_ERROR
+              example: "VALIDATION_ERROR"
+            message:
+              type: string
+              example: "request validation failed"
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  issue:
+                    type: string
+            requestId:
+              type: string
+              format: uuid
+            timestamp:
+              type: string
+              format: date-time
+              example: "2026-12-03T08:55:00Z"
 
     HealthResponse:
       type: object
       required:
         - status
-        - app_name
-        - version
-        - environment
+        - db
+        - timestamp
       properties:
         status:
           type: string
-          example: "pass"
+          enum: [UP, DOWN]
+          example: "UP"
+        db:
+          type: string
+          enum: [UP, DOWN]
+          example: "UP"
+        timestamp:
+          type: string
+          format: date-time
         app_name:
           type: string
           example: "Helpdesk Service Desk API"

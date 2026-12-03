@@ -7,7 +7,7 @@ from internal.controller.auth_controller import create_auth_router
 from internal.controller.category_controller import create_category_router
 from internal.controller.exception_handlers import register_exception_handlers
 from internal.controller.health_controller import create_health_router
-from internal.controller.middleware import RequestIdMiddleware
+from internal.controller.middleware import AccessLogMiddleware, RequestIdMiddleware
 from internal.controller.ticket_controller import create_ticket_router
 from internal.database.postgres import connect_db
 from internal.service.health_service import HealthService
@@ -52,6 +52,9 @@ def create_app() -> FastAPI:
     )
     app.state.config = cfg
 
+    # В Starlette последний добавленный middleware выполняется первым (снаружи):
+    # RequestIdMiddleware -> AccessLogMiddleware -> роутеры
+    app.add_middleware(AccessLogMiddleware)
     app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
 
